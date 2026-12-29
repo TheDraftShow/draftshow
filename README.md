@@ -20,7 +20,6 @@ Built with **Rust + Tauri v2** (WebView2) for a tiny binary, low RAM usage, nati
 
 Outputs:
 - `src-tauri\target\release\draftshow.exe` (standalone binary)
-- `src-tauri\target\release\bundle\msi\DraftShow_1.0.0_x64_en-US.msi`
 - `src-tauri\target\release\bundle\nsis\DraftShow_1.0.0_x64-setup.exe`
 
 ## Automated Releases (GitHub Actions)
