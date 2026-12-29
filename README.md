@@ -6,7 +6,7 @@ Built with **Rust + Tauri v2** (WebView2) for a tiny binary, low RAM usage, nati
 
 ## Features
 - **Single-window native desktop app**: Clean taskbar pinning/grouping, custom DraftShow icon, and instant clean exit when closed.
-- **Read-only live lobby sync (Vanguard-safe)**: Only reads the local League Client `lockfile` and sends strictly `GET` requests to `/lol-game-data/assets/v1/champion-summary.json` and `/lol-champ-select/v1/session`. Never writes, injects, or reads game memory.
+- **Read-only live lobby sync**: Only reads the local League Client `lockfile` and sends strictly `GET` requests to `/lol-game-data/assets/v1/champion-summary.json` and `/lol-champ-select/v1/session`. Never writes, injects, or reads game memory.
 - **Automatic local persistence**: All pools, matchups, synergies, blind ratings, champion notes, match history, and scouting teams auto-save atomically to:
   - Windows: `%APPDATA%\DraftShow\draftshow_data.json`
   - macOS/Linux: `~/.draftshow/draftshow_data.json`
