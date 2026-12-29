@@ -1,5 +1,5 @@
 ----------------------------------------------------------------
-### DraftShow - LoL Scrim Companion (Public Release)
+### DRAFTSHOW - A LoL Scrim & Tournament Drafting Companion
 ----------------------------------------------------------------
 
 DraftShow is a desktop drafting companion for League of Legends
