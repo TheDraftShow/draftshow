@@ -1,6 +1,6 @@
-================================================================
-DraftShow - LoL Scrim Companion (Public Release)
-================================================================
+----------------------------------------------------------------
+### DraftShow - LoL Scrim Companion (Public Release)
+----------------------------------------------------------------
 
 DraftShow is a desktop drafting companion for League of Legends
 featuring Fearless Draft tracking, custom team champion pools,
