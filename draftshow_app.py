@@ -43,7 +43,7 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 APP_VERSION = "1.0.0"
 # Set to "your-github-username/draftshow" once your public repo is created.
-GITHUB_REPO = ""
+GITHUB_REPO = "TheDraftShow/draftshow"
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
