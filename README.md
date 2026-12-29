@@ -26,8 +26,5 @@ Outputs:
 Push this folder to `https://github.com/TheDraftShow/draftshow` and push a tag like `v1.0.0`.
 `.github/workflows/build-windows.yml` will automatically compile the Windows `.exe`, `.msi`, and NSIS setup wizard and attach them to the GitHub Release.
 
-> **Note on Windows Smart App Control / SmartScreen:**
-> Moving to Rust/Tauri dramatically shrinks the binary and reduces antivirus false positives compared to PyInstaller, but unsigned executables can still trigger Smart App Control until code-signed. Because this repo uses public GitHub Actions builds, it is ready to apply for free open-source code signing through [SignPath Foundation](https://signpath.org/).
-
 ## Disclaimer
 DraftShow is not endorsed by Riot Games and does not reflect the views or opinions of Riot Games or anyone officially involved in producing or managing League of Legends.
