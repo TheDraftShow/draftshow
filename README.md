@@ -2,7 +2,7 @@
 
 Lightweight League of Legends drafting companion featuring Fearless Draft tracking, custom team champion pools, matchup/synergy/blind ratings, comp-style scouting, replay (`.rofl`) stat parsing, and strictly read-only live Champ Select syncing.
 
-Built with **Rust + Tauri v2** (WebView2) for a tiny binary, low RAM usage, native taskbar pinning, and clean Windows `.msi` / `.exe` installers.
+Built with **Rust + Tauri v2** (WebView2) for a tiny binary, low RAM usage, native taskbar pinning, and clean Windows `.exe` installer
 
 ## Features
 - **Single-window native desktop app**: Clean taskbar pinning/grouping, custom DraftShow icon, and instant clean exit when closed.
