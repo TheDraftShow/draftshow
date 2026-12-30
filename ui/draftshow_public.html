@@ -4674,9 +4674,10 @@ function doPost(e) {
                     : ids.map(id => {
                         const c = CHAMP_MAP[id];
                         return `
-                          <div draggable="true" data-drag-champ="${id}" title="${c.name} (${c.roles.join('/')} · ${c.dmg}) — drag to change tier"
-                            class="relative group cursor-grab active:cursor-grabbing rounded-lg p-0.5 bg-slate-950/70 border border-slate-700/80 hover:border-[#a8bf73] transition">
-                            ${avatarHtml(c, 'w-10 h-10 pointer-events-none')}
+                          <div draggable="false" data-drag-champ="${id}" title="${c.name} (${c.roles.join('/')} · ${c.dmg}) — drag to change tier"
+                            style="touch-action:none;"
+                            class="relative group select-none cursor-grab active:cursor-grabbing rounded-lg p-0.5 bg-slate-950/70 border border-slate-700/80 hover:border-[#a8bf73] transition">
+                            ${avatarHtml(c, 'w-10 h-10 pointer-events-none select-none')}
                             <button type="button" data-remove-pool="${id}" aria-label="Remove ${c.name}" title="Remove ${c.name}"
                               class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-slate-900 border border-slate-600 hover:bg-red-700 text-[9px] text-slate-200 leading-none hidden group-hover:flex items-center justify-center shadow">✕</button>
                           </div>
@@ -4689,35 +4690,112 @@ function doPost(e) {
         </div>
       `;
 
-      listEl.querySelectorAll('[data-drag-champ]').forEach(el => {
-        el.addEventListener('dragstart', (e) => {
-          e.dataTransfer.setData('text/plain', el.dataset.dragChamp);
-          e.dataTransfer.effectAllowed = 'move';
-          el.classList.add('opacity-40');
-        });
-        el.addEventListener('dragend', () => el.classList.remove('opacity-40'));
-      });
+      // Pointer-based drag-and-drop (reliable in Tauri v2 WebView2, desktop browsers, and touch)
+      function startPoolPointerDrag(el, champId, downEvent) {
+        if (downEvent.button !== 0 && downEvent.pointerType === 'mouse') return;
+        if (downEvent.target.closest('[data-remove-pool]')) return;
+        const c = CHAMP_MAP[champId];
+        if (!c) return;
 
-      listEl.querySelectorAll('[data-drop-tier]').forEach(row => {
-        row.addEventListener('dragover', (e) => {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = 'move';
-          row.classList.add('border-[#a8bf73]', 'bg-[#879e54]/10');
-        });
-        row.addEventListener('dragleave', () => {
-          row.classList.remove('border-[#a8bf73]', 'bg-[#879e54]/10');
-        });
-        row.addEventListener('drop', (e) => {
-          e.preventDefault();
-          row.classList.remove('border-[#a8bf73]', 'bg-[#879e54]/10');
-          const champId = e.dataTransfer.getData('text/plain');
-          const targetTier = row.dataset.dropTier;
-          if (!champId || !CHAMP_MAP[champId] || !TIER_LIST.includes(targetTier)) return;
-          activePl.pool[champId] = targetTier;
-          saveState();
-          maybeAutoSync();
-          renderPoolsModal();
-          if (typeof renderAll === 'function') renderAll();
+        const startX = downEvent.clientX;
+        const startY = downEvent.clientY;
+        let dragging = false;
+        let ghost = null;
+        let hoveredRow = null;
+
+        function clearHover() {
+          if (hoveredRow) {
+            hoveredRow.classList.remove('border-[#a8bf73]', 'bg-[#879e54]/10');
+            hoveredRow = null;
+          }
+        }
+
+        function createGhost(x, y) {
+          ghost = document.createElement('div');
+          ghost.style.cssText = 'position:fixed;left:0;top:0;z-index:99999;pointer-events:none;transform:translate(-50%,-50%);';
+          ghost.className = 'flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#14161c]/95 border border-[#a8bf73] shadow-2xl';
+          ghost.innerHTML = `${avatarHtml(c, 'w-8 h-8 rounded pointer-events-none')}<span class="text-xs font-bold text-white pr-1 whitespace-nowrap">${c.name}</span>`;
+          ghost.style.left = `${x}px`;
+          ghost.style.top = `${y}px`;
+          document.body.appendChild(ghost);
+        }
+
+        function onMove(ev) {
+          const dx = ev.clientX - startX;
+          const dy = ev.clientY - startY;
+          if (!dragging) {
+            if (Math.hypot(dx, dy) < 6) return;
+            dragging = true;
+            el.classList.add('opacity-40');
+            document.body.classList.add('select-none');
+            createGhost(ev.clientX, ev.clientY);
+          }
+          ev.preventDefault();
+          if (ghost) {
+            ghost.style.left = `${ev.clientX}px`;
+            ghost.style.top = `${ev.clientY}px`;
+          }
+          const hit = document.elementFromPoint(ev.clientX, ev.clientY);
+          const row = hit ? hit.closest('#activePoolList [data-drop-tier]') : null;
+          if (row !== hoveredRow) {
+            clearHover();
+            if (row) {
+              hoveredRow = row;
+              hoveredRow.classList.add('border-[#a8bf73]', 'bg-[#879e54]/10');
+            }
+          }
+        }
+
+        function cleanup() {
+          window.removeEventListener('pointermove', onMove, true);
+          window.removeEventListener('pointerup', onUp, true);
+          window.removeEventListener('pointercancel', onCancel, true);
+          window.removeEventListener('keydown', onKey, true);
+          clearHover();
+          if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+          ghost = null;
+          el.classList.remove('opacity-40');
+          document.body.classList.remove('select-none');
+        }
+
+        function onKey(ev) {
+          if (ev.key === 'Escape') cleanup();
+        }
+
+        function onCancel() {
+          cleanup();
+        }
+
+        function onUp() {
+          const wasDragging = dragging;
+          const targetRow = hoveredRow;
+          cleanup();
+          if (wasDragging) {
+            // Suppress accidental click after dragging a button from the add grid
+            el.dataset.justDragged = '1';
+            setTimeout(() => { delete el.dataset.justDragged; }, 80);
+            if (targetRow) {
+              const targetTier = targetRow.dataset.dropTier;
+              if (targetTier && TIER_LIST.includes(targetTier)) {
+                activePl.pool[champId] = targetTier;
+                saveState();
+                maybeAutoSync();
+                renderPoolsModal();
+                if (typeof renderAll === 'function') renderAll();
+              }
+            }
+          }
+        }
+
+        window.addEventListener('pointermove', onMove, true);
+        window.addEventListener('pointerup', onUp, true);
+        window.addEventListener('pointercancel', onCancel, true);
+        window.addEventListener('keydown', onKey, true);
+      }
+
+      listEl.querySelectorAll('[data-drag-champ]').forEach(el => {
+        el.addEventListener('pointerdown', (e) => {
+          startPoolPointerDrag(el, el.dataset.dragChamp, e);
         });
       });
 
@@ -4745,24 +4823,29 @@ function doPost(e) {
         addGrid.innerHTML = `<div class="col-span-full text-xs text-slate-400 text-center py-8">No matching champions left to add.<br/>Try unchecking "Role only" for off-meta flexes.</div>`;
       } else {
         addGrid.innerHTML = candidates.map(c => `
-          <button type="button" draggable="true" data-add-pool="${c.id}" title="Click to add to default tier or drag into a tier row" class="flex items-center gap-1.5 p-1.5 rounded-lg bg-slate-900/80 hover:bg-sky-950/50 border border-slate-800 hover:border-sky-500/50 text-left transition cursor-grab active:cursor-grabbing">
-            ${avatarHtml(c, 'w-7 h-7')}
-            <div class="min-w-0 flex-1">
+          <button type="button" draggable="false" data-add-pool="${c.id}" title="Click to add to default tier or drag into a tier row" style="touch-action:none;" class="flex items-center gap-1.5 p-1.5 rounded-lg bg-slate-900/80 hover:bg-sky-950/50 border border-slate-800 hover:border-sky-500/50 text-left transition select-none cursor-grab active:cursor-grabbing">
+            ${avatarHtml(c, 'w-7 h-7 pointer-events-none select-none')}
+            <div class="min-w-0 flex-1 pointer-events-none">
               <div class="text-[11px] font-semibold text-slate-200 truncate">${c.name}</div>
               <div class="text-[9px] text-slate-400 truncate">${c.roles.join('/')}</div>
             </div>
           </button>
         `).join('');
         addGrid.querySelectorAll('[data-add-pool]').forEach(btn => {
-          btn.addEventListener('dragstart', (e) => {
-            e.dataTransfer.setData('text/plain', btn.dataset.addPool);
-            e.dataTransfer.effectAllowed = 'move';
+          btn.addEventListener('pointerdown', (e) => {
+            startPoolPointerDrag(btn, btn.dataset.addPool, e);
           });
-          btn.addEventListener('click', () => {
+          btn.addEventListener('click', (e) => {
+            if (btn.dataset.justDragged) {
+              e.preventDefault();
+              e.stopPropagation();
+              return;
+            }
             activePl.pool[btn.dataset.addPool] = state.poolDefaultTier;
             saveState();
             maybeAutoSync();
             renderPoolsModal();
+            if (typeof renderAll === 'function') renderAll();
           });
         });
       }
