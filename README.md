@@ -9,7 +9,6 @@ Built with **Rust + Tauri v2** (WebView2) for a tiny binary, low RAM usage, nati
 - **Read-only live lobby sync**: Only reads the local League Client `lockfile` and sends strictly `GET` requests to `/lol-game-data/assets/v1/champion-summary.json` and `/lol-champ-select/v1/session`. Never writes, injects, or reads game memory.
 - **Automatic local persistence**: All pools, matchups, synergies, blind ratings, champion notes, match history, and scouting teams auto-save atomically to:
   - Windows: `%APPDATA%\DraftShow\draftshow_data.json`
-  - macOS/Linux: `~/.draftshow/draftshow_data.json`
 - **Portable team sync**: Export/import full `.json` profiles inside **Settings, Backups & Cloud Sync**, or optionally link your own Google Sheet.
 - **Manual update check**: Check `TheDraftShow/draftshow` GitHub Releases on demand from **Settings** (never auto-updates).
 
