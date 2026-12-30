@@ -223,6 +223,38 @@ fn check_github_update() -> Value {
     })
 }
 
+
+fn open_external_url(url: &str) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
+        return Err("Only http/https URLs are allowed".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", trimmed])
+            .spawn()
+            .map_err(|e| format!("Failed to open browser: {e}"))?;
+        return Ok(());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(trimmed)
+            .spawn()
+            .map_err(|e| format!("Failed to open browser: {e}"))?;
+        return Ok(());
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(trimmed)
+            .spawn()
+            .map_err(|e| format!("Failed to open browser: {e}"))?;
+        return Ok(());
+    }
+}
+
 struct LcuCreds {
     port: String,
     protocol: String,
@@ -600,10 +632,27 @@ fn start_local_server(port: u16, data_file: PathBuf) {
                     "ok": true,
                     "version": APP_VERSION,
                     "repo": GITHUB_REPO,
-                    "runtime": "pywebview" // signals native desktop app badge in UI
+                    "runtime": "tauri"
                 }),
             ),
             (Method::Get, "/api/check-update") => json_response(200, &check_github_update()),
+            (Method::Post, "/api/open-url") => {
+                let mut body = Vec::new();
+                if req.as_reader().take(4096).read_to_end(&mut body).is_err() {
+                    json_response(400, &json!({ "ok": false, "error": "Failed to read body" }))
+                } else {
+                    match serde_json::from_slice::<Value>(&body)
+                        .ok()
+                        .and_then(|v| v.get("url").and_then(Value::as_str).map(str::to_string))
+                    {
+                        Some(u) => match open_external_url(&u) {
+                            Ok(()) => json_response(200, &json!({ "ok": true })),
+                            Err(e) => json_response(400, &json!({ "ok": false, "error": e })),
+                        },
+                        None => json_response(400, &json!({ "ok": false, "error": "Missing url field" })),
+                    }
+                }
+            }
             (Method::Get, "/api/data") => json_response(
                 200,
                 &json!({
