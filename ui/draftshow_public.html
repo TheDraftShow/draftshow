@@ -313,7 +313,7 @@
         </div>
         <div class="min-w-0 flex items-center gap-2 pl-0.5">
           <h1 class="font-signature text-[28px] sm:text-[31px] text-white leading-none truncate pr-0.5">DraftShow</h1>
-          <span id="headerVersionBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.1] text-[#bdd18c] shrink-0">v1.1.0</span>
+          <span id="headerVersionBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.1] text-[#bdd18c] shrink-0">v1.1.1</span>
           <a id="btnDiscordLink" href="https://discord.gg/PuxKATRrBy" target="_blank" rel="noopener noreferrer"
             title="Join the DraftShow Discord community"
             class="w-7 h-7 rounded-lg bg-slate-800/80 hover:bg-[#5865F2] border border-slate-700/80 hover:border-[#7289da] text-slate-300 hover:text-white flex items-center justify-center transition shrink-0">
@@ -822,7 +822,7 @@
             <i data-lucide="cloud" class="w-4 h-4 text-emerald-400"></i>
           </div>
           <div>
-            <div class="flex items-center gap-2"><h3 class="text-sm font-extrabold text-white">Settings, Backups & Cloud Sync</h3><span id="appVersionBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#879e54]/20 border border-[#90a65d]/45 text-[#bdd18c]">v1.1.0</span></div>
+            <div class="flex items-center gap-2"><h3 class="text-sm font-extrabold text-white">Settings, Backups & Cloud Sync</h3><span id="appVersionBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#879e54]/20 border border-[#90a65d]/45 text-[#bdd18c]">v1.1.1</span></div>
             <p class="text-[11px] text-slate-400">Auto-saves locally to disk when running the desktop app, or export a profile JSON to share</p>
           </div>
         </div>
@@ -854,7 +854,7 @@
             <div class="flex flex-col gap-0.5 min-w-0">
               <div class="flex items-center gap-1.5">
                 <span class="text-[10px] font-bold text-slate-300">Active version:</span>
-                <span id="appVersionText" class="text-[10px] font-mono font-bold text-[#bdd18c]">v1.1.0</span>
+                <span id="appVersionText" class="text-[10px] font-mono font-bold text-[#bdd18c]">v1.1.1</span>
                 <span id="appRuntimeTag" class="text-[9px] text-slate-400"></span>
               </div>
               <p id="updateCheckStatus" class="text-[10px] text-slate-400">Manual check only — DraftShow never auto-updates.</p>
@@ -2381,7 +2381,7 @@ function doPost(e) {
         const res = await fetch('/api/version', { cache: 'no-store' });
         if (!res.ok) return;
         const info = await res.json();
-        const ver = info && info.version ? `v${String(info.version).replace(/^v/i, '')}` : 'v1.1.0';
+        const ver = info && info.version ? `v${String(info.version).replace(/^v/i, '')}` : 'v1.1.1';
         if (badge) badge.textContent = ver;
         if (hBadge) hBadge.textContent = ver;
         if (txt) txt.textContent = ver;
@@ -7911,6 +7911,12 @@ function doPost(e) {
       renderMatchupsEditor();
     }
 
+    // Visual quick-pick state for Counters & Synergies icon grids
+    const moPickerState = {
+      cnt: { open: false, q: '', role: 'ALL' },
+      syn: { open: false, q: '', role: 'ALL' }
+    };
+
     function renderMatchupsEditor() {
       ensureMoDatalist();
       const q = (document.getElementById('moChampSearch')?.value || '').trim().toLowerCase();
@@ -7970,13 +7976,76 @@ function doPost(e) {
       const defStyles = getDefaultChampArchetypes(champ);
       const hasOv = champHasOverride(champ.id);
       const nameOf = (id) => (CHAMPIONS.find(x => x.id === id) || {}).name || id;
+      const escAttr = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
       const renderChips = (ids, type, colorCls) => ids.length
-        ? ids.map(cid => `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-semibold ${colorCls}">
-            ${nameOf(cid)}
-            <button type="button" data-mo-del-type="${type}" data-mo-del-id="${cid}" class="opacity-70 hover:opacity-100 leading-none">×</button>
-          </span>`).join('')
+        ? ids.map(cid => {
+            const co = CHAMP_MAP[cid];
+            return `<span class="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-md border text-[11px] font-semibold ${colorCls}">
+              ${co ? avatarHtml(co, 'w-4 h-4 rounded shrink-0') : ''}
+              <span>${nameOf(cid)}</span>
+              <button type="button" data-mo-del-type="${type}" data-mo-del-id="${cid}" aria-label="Remove ${nameOf(cid)}" class="opacity-70 hover:opacity-100 leading-none">×</button>
+            </span>`;
+          }).join('')
         : `<span class="text-[11px] text-slate-400 italic">None set</span>`;
+
+      const renderPickerGrid = (type, selectedIds) => {
+        const pst = moPickerState[type];
+        const isCnt = type === 'cnt';
+        const selSet = new Set(selectedIds);
+        const pq = pst.q.trim().toLowerCase();
+        const items = CHAMPIONS
+          .filter(c => c.id !== champ.id && (pst.role === 'ALL' || c.roles.includes(pst.role)) && (!pq || c.name.toLowerCase().includes(pq) || c.id.toLowerCase().includes(pq)))
+          .sort((a, b) => a.name.localeCompare(b.name));
+        if (!items.length) {
+          return `<div class="col-span-full py-5 text-center text-[11px] text-slate-400">No matching champions</div>`;
+        }
+        return items.map(c => {
+          const on = selSet.has(c.id);
+          const onCls = isCnt
+            ? 'border-emerald-400 bg-emerald-500/20 text-white shadow-sm'
+            : 'border-[#a8bf73] bg-[#879e54]/25 text-white shadow-sm';
+          const badgeCls = isCnt ? 'bg-emerald-500 text-slate-950' : 'bg-[#a8bf73] text-slate-950';
+          return `<button type="button" data-mo-grid-type="${type}" data-mo-grid-id="${c.id}" title="${on ? 'Remove' : 'Add'} ${c.name}"
+            class="relative flex flex-col items-center gap-1 p-1.5 rounded-lg border transition text-center ${on ? onCls : 'border-white/[0.07] bg-black/30 hover:bg-white/[0.07] hover:border-white/25 text-slate-300'}">
+            ${avatarHtml(c, 'w-9 h-9 rounded pointer-events-none')}
+            <span class="text-[9.5px] font-semibold leading-tight truncate w-full pointer-events-none">${c.name}</span>
+            ${on ? `<span class="absolute top-1 right-1 w-3.5 h-3.5 rounded-full ${badgeCls} text-[9px] font-black flex items-center justify-center leading-none pointer-events-none">✓</span>` : ''}
+          </button>`;
+        }).join('');
+      };
+
+      const renderPickerPanel = (type, selectedIds) => {
+        const pst = moPickerState[type];
+        if (!pst.open) return '';
+        const isCnt = type === 'cnt';
+        const roleBtnOn = isCnt
+          ? 'bg-emerald-500/20 text-emerald-200 border-emerald-500/40'
+          : 'bg-[#879e54]/25 text-[#bdd18c] border-[#90a65d]/50';
+        const focusCls = isCnt ? 'focus:border-emerald-500/60' : 'focus:border-[#90a65d]/60';
+        return `
+          <div data-mo-picker-panel="${type}" class="mt-1 rounded-lg bg-[#0d0e12] border border-white/[0.09] p-2.5 flex flex-col gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <input data-mo-grid-search="${type}" type="text" value="${escAttr(pst.q)}" placeholder="Filter champions..."
+                class="flex-1 min-w-[140px] bg-black/40 border border-white/[0.09] rounded-md px-2.5 py-1 text-[11px] text-white placeholder-slate-400 focus:outline-none ${focusCls}" />
+              <div class="flex items-center gap-1 flex-wrap">
+                ${['ALL', 'TOP', 'JGL', 'MID', 'BOT', 'SUP'].map(r => {
+                  const active = pst.role === r;
+                  return `<button type="button" data-mo-grid-role-type="${type}" data-mo-grid-role="${r}"
+                    class="px-2 py-0.5 rounded border text-[10px] font-bold transition ${active ? roleBtnOn : 'border-transparent text-slate-400 hover:text-white hover:bg-white/[0.05]'}">${r === 'ALL' ? 'All' : r}</button>`;
+                }).join('')}
+              </div>
+              <button type="button" data-mo-toggle-picker="${type}" class="px-2 py-0.5 rounded-md bg-white/[0.07] hover:bg-white/[0.12] text-[10px] font-bold text-slate-200 transition">Done</button>
+            </div>
+            <div class="text-[10px] text-slate-400">Click champion icons to toggle them on or off immediately.</div>
+            <div data-mo-grid-list="${type}" class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-1.5 max-h-[260px] overflow-y-auto pr-1">
+              ${renderPickerGrid(type, selectedIds)}
+            </div>
+          </div>
+        `;
+      };
+
+      const preserveScroll = pane.scrollTop;
 
       pane.innerHTML = `
         <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-white/[0.07]">
@@ -8001,7 +8070,7 @@ function doPost(e) {
             ${ov.note && ov.note.trim() ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#879e54]/20 text-[#bdd18c] border border-[#90a65d]/35">Saved</span>` : ''}
           </div>
           <div class="flex items-center gap-1.5">
-            <input id="moNoteInput" type="text" maxlength="140" value="${String(ov.note || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}"
+            <input id="moNoteInput" type="text" maxlength="140" value="${escAttr(ov.note || '')}"
               placeholder="Short draft reminder for ${champ.name}..."
               class="flex-1 bg-black/30 border border-white/[0.09] rounded-md px-2.5 py-1.5 text-[11px] text-white placeholder-slate-400 focus:outline-none focus:border-[#90a65d]/60" />
             <button id="btnMoSaveNote" type="button" class="px-3 py-1.5 rounded-md bg-[#879e54]/25 hover:bg-[#879e54]/35 border border-[#90a65d]/45 text-[#bdd18c] text-[11px] font-bold transition">Save</button>
@@ -8039,36 +8108,38 @@ function doPost(e) {
 
         <!-- Counters -->
         <div class="bg-white/[0.02] border border-white/[0.06] rounded-lg p-3.5 flex flex-col gap-2.5">
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div class="text-xs font-bold text-emerald-300">Counters (+10 vs enemy)</div>
               <div class="text-[10px] text-slate-400">Champions that ${champ.name} beats / counters in draft</div>
             </div>
-            <span class="text-[10px] text-slate-400 tabular-nums">${effCnt.length} set</span>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] text-slate-400 tabular-nums">${effCnt.length} set</span>
+              <button type="button" data-mo-toggle-picker="cnt" class="px-2.5 py-1 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 text-[11px] font-bold transition">${moPickerState.cnt.open ? 'Hide Icons' : '+ Pick Icons'}</button>
+            </div>
           </div>
           <div class="flex flex-wrap gap-1.5">${renderChips(effCnt, 'cnt', 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200')}</div>
-          <div class="flex items-center gap-1.5 pt-1">
-            <input id="moAddCntInput" list="moChampDatalist" type="text" placeholder="Add champion ${champ.name} counters..." class="flex-1 bg-black/30 border border-white/[0.09] rounded-md px-2.5 py-1.5 text-[11px] text-white placeholder-slate-400 focus:outline-none focus:border-emerald-500/60" />
-            <button id="btnMoAddCnt" type="button" class="px-3 py-1.5 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 text-[11px] font-bold transition">+ Add</button>
-          </div>
+          ${renderPickerPanel('cnt', effCnt)}
         </div>
 
         <!-- Synergies -->
         <div class="bg-white/[0.02] border border-white/[0.06] rounded-lg p-3.5 flex flex-col gap-2.5">
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div class="text-xs font-bold text-[#bdd18c]">Synergies (+10 w/ ally)</div>
               <div class="text-[10px] text-slate-400">Champions that pair strongly with ${champ.name}</div>
             </div>
-            <span class="text-[10px] text-slate-400 tabular-nums">${effSyn.length} set</span>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] text-slate-400 tabular-nums">${effSyn.length} set</span>
+              <button type="button" data-mo-toggle-picker="syn" class="px-2.5 py-1 rounded-md bg-[#879e54]/25 hover:bg-[#879e54]/35 border border-[#90a65d]/45 text-[#bdd18c] text-[11px] font-bold transition">${moPickerState.syn.open ? 'Hide Icons' : '+ Pick Icons'}</button>
+            </div>
           </div>
           <div class="flex flex-wrap gap-1.5">${renderChips(effSyn, 'syn', 'bg-[#879e54]/15 border-[#90a65d]/35 text-[#bdd18c]')}</div>
-          <div class="flex items-center gap-1.5 pt-1">
-            <input id="moAddSynInput" list="moChampDatalist" type="text" placeholder="Add ally synergy for ${champ.name}..." class="flex-1 bg-black/30 border border-white/[0.09] rounded-md px-2.5 py-1.5 text-[11px] text-white placeholder-slate-400 focus:outline-none focus:border-[#90a65d]/60" />
-            <button id="btnMoAddSyn" type="button" class="px-3 py-1.5 rounded-md bg-[#879e54]/25 hover:bg-[#879e54]/35 border border-[#90a65d]/45 text-[#bdd18c] text-[11px] font-bold transition">+ Add</button>
-          </div>
+          ${renderPickerPanel('syn', effSyn)}
         </div>
       `;
+
+      pane.scrollTop = preserveScroll;
 
       const ensureOv = () => {
         if (!state.matchupOverrides) state.matchupOverrides = {};
@@ -8110,24 +8181,58 @@ function doPost(e) {
         });
       });
 
-      const addRelation = (type, inputId) => {
-        const inp = document.getElementById(inputId);
-        const target = resolveChampByNameOrId(inp?.value || '');
-        if (!target) { showToast('Pick a valid champion name from the list.', 'alert-circle'); return; }
-        if (target.id === champ.id) { showToast("Can't add a champion to its own list.", 'alert-circle'); return; }
+      const toggleRelation = (type, targetId) => {
+        if (!targetId || targetId === champ.id) return;
         const cur = (type === 'cnt' ? getChampCnt(champ) : getChampSyn(champ)).slice();
-        if (!cur.includes(target.id)) {
-          cur.push(target.id);
-          ensureOv()[type] = cur;
-          saveMatchupOverrideChange();
-          showToast(`Added ${target.name} to ${champ.name} ${type === 'cnt' ? 'counters' : 'synergies'}.`, 'check-circle');
-        }
+        const idx = cur.indexOf(targetId);
+        if (idx >= 0) cur.splice(idx, 1);
+        else cur.push(targetId);
+        ensureOv()[type] = cur;
+        saveMatchupOverrideChange();
       };
 
-      document.getElementById('btnMoAddCnt').addEventListener('click', () => addRelation('cnt', 'moAddCntInput'));
-      document.getElementById('btnMoAddSyn').addEventListener('click', () => addRelation('syn', 'moAddSynInput'));
-      document.getElementById('moAddCntInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') addRelation('cnt', 'moAddCntInput'); });
-      document.getElementById('moAddSynInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') addRelation('syn', 'moAddSynInput'); });
+      const bindGridClicks = (type) => {
+        pane.querySelectorAll(`[data-mo-grid-type="${type}"]`).forEach(btn => {
+          btn.addEventListener('click', () => {
+            toggleRelation(type, btn.dataset.moGridId);
+          });
+        });
+      };
+
+      pane.querySelectorAll('[data-mo-toggle-picker]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const type = btn.dataset.moTogglePicker;
+          moPickerState[type].open = !moPickerState[type].open;
+          renderMatchupsEditor();
+          if (moPickerState[type].open) {
+            const inp = pane.querySelector(`[data-mo-grid-search="${type}"]`);
+            if (inp) inp.focus();
+          }
+        });
+      });
+
+      pane.querySelectorAll('[data-mo-grid-role]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const type = btn.dataset.moGridRoleType;
+          moPickerState[type].role = btn.dataset.moGridRole;
+          renderMatchupsEditor();
+        });
+      });
+
+      pane.querySelectorAll('[data-mo-grid-search]').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const type = inp.dataset.moGridSearch;
+          moPickerState[type].q = inp.value;
+          const gridEl = pane.querySelector(`[data-mo-grid-list="${type}"]`);
+          if (gridEl) {
+            gridEl.innerHTML = renderPickerGrid(type, type === 'cnt' ? getChampCnt(champ) : getChampSyn(champ));
+            bindGridClicks(type);
+          }
+        });
+      });
+
+      bindGridClicks('cnt');
+      bindGridClicks('syn');
 
       pane.querySelectorAll('[data-mo-del-id]').forEach(btn => {
         btn.addEventListener('click', () => {
