@@ -17,7 +17,7 @@ use tauri::window::Color;
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 use tiny_http::{Header, Method, Response, Server};
 
-const APP_VERSION: &str = "1.1.0";
+const APP_VERSION: &str = "1.1.1";
 const GITHUB_REPO: &str = "TheDraftShow/draftshow";
 const HOST: &str = "127.0.0.1";
 const DEFAULT_PORT: u16 = 8765;
