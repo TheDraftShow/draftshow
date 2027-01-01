@@ -1,6 +1,6 @@
 [package]
 name = "draftshow"
-version = "1.1.0"
+version = "1.1.1"
 description = "Lightweight League of Legends draft coach with read-only LCU live lobby reading"
 authors = ["TheDraftShow"]
 edition = "2021"
